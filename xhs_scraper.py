@@ -68,14 +68,15 @@ def find_comment_blocks(page, selectors: list[str]):
 
 
 def is_logged_in(page) -> bool:
-    login_indicators = page.locator("[class*='login-btn'], .login-container, [class*='LoginModal']")
-    return login_indicators.count() == 0
+    login_indicators = page.locator("[class*='login-btn'], .login-container, [class*='LoginModal'], [class*='sign-in'], [class*='login-modal']")
+    if login_indicators.count() > 0:
+        return False
+    positive_indicators = page.locator("[class*='user-info'], [class*='avatar'], [class*='sidebar-user'], [class*='user-name']")
+    return positive_indicators.count() > 0
 
 
 def normalize_url(url: str) -> str:
     url = url.strip()
-    if "xhslink.com" in url:
-        return url
     if not url.startswith("http"):
         url = "https://" + url
     return url
@@ -181,6 +182,12 @@ def scrape_one(page, url: str, out_dir: Path, scroll_times: int = 10) -> dict:
     current_url = page.url
     if "login" in current_url or "passport" in current_url:
         return {"url": url, "title": "LOGIN_REDIRECT", "count": 0, "comments": [], "error": "redirected to login page — cookie expired"}
+
+    risk_indicators = page.locator("[class*='captcha'], [class*='verify'], [class*='risk'], [class*='slider'], [class*='blocked'], [class*='anti-spam']")
+    if risk_indicators.count() > 0:
+        debug_path = out_dir / "debug_risk_page.png"
+        page.screenshot(path=str(debug_path))
+        return {"url": url, "title": "RISK_PAGE", "count": 0, "comments": [], "error": f"captcha/risk-control page detected. Debug: {debug_path}"}
 
     title = try_selectors(page, TITLE_SELECTORS) or "untitled"
 
